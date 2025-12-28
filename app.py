@@ -69,7 +69,8 @@ def perform_keyword_analysis(texts: List[str]) -> Dict[str, Any]:
             try:
                 blob = TextBlob(text)
                 sentiment_scores.append(blob.sentiment.polarity)
-            except:
+            except Exception as e:
+                logger.debug(f"감정 분석 실패 (TextBlob 오류): {e}")
                 sentiment_scores.append(0)
         
         # 감정 분류
@@ -299,7 +300,8 @@ class CacheManager:
             try:
                 os.remove(cache_path)
                 logger.info(f"만료된 캐시 파일 삭제: {key}")
-            except:
+            except (OSError, FileNotFoundError, Exception) as e:
+                logger.debug(f"캐시 파일 삭제 실패: {e}")
                 pass
             self._cache_stats['misses'] += 1
             return False
@@ -397,131 +399,395 @@ st.set_page_config(
     }
 )
 
-# 2025년 디자인 트렌드 CSS 스타일
+# Next-Drupal Marketing 디자인
 st.markdown("""
 <style>
-    /* 전체 페이지 스타일 - 2025년 트렌드 */
-    .main {
-        background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-        padding: 0;
-        min-height: 100vh;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        color: #1a202c;
+    /* ============================================
+       Next-Drupal Marketing 디자인 시스템
+       참고: https://github.com/chapter-three/next-drupal/tree/main/examples/example-marketing
+       ============================================ */
+    
+    /* 기본 리셋 */
+    * {
+        box-sizing: border-box;
     }
     
-    /* 스크롤바 스타일 - 미니멀 */
+    /* 전체 페이지 - 마케팅 사이트 스타일 */
+    .main {
+        background: #fafafa;
+        padding: 0;
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+        color: #1a1a1a;
+        line-height: 1.75;
+    }
+    
+    /* 스크롤바 - 미니멀 */
     ::-webkit-scrollbar {
-        width: 4px;
+        width: 6px;
     }
     
     ::-webkit-scrollbar-track {
-        background: transparent;
+        background: #f5f5f5;
     }
     
     ::-webkit-scrollbar-thumb {
-        background: rgba(0, 0, 0, 0.2);
-        border-radius: 2px;
-        backdrop-filter: blur(10px);
+        background: #d0d0d0;
+        border-radius: 3px;
     }
     
     ::-webkit-scrollbar-thumb:hover {
-        background: rgba(0, 0, 0, 0.3);
+        background: #b0b0b0;
     }
     
-    /* 헤더 스타일 - 2025년 트렌드 */
+    /* 헤더 - 마케팅 사이트 타이포그래피 */
     .main-header {
-        font-size: 3rem;
+        font-size: 3.5rem;
         font-weight: 700;
-        background: linear-gradient(135deg, #1a202c 0%, #4a5568 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
+        color: #1a1a1a;
         text-align: center;
-        margin: 3rem 0 2rem 0;
-        letter-spacing: -0.02em;
-        line-height: 1.2;
+        margin: 4rem 0 1rem 0;
+        letter-spacing: -0.04em;
+        line-height: 1.1;
     }
     
-    /* 카드 스타일 - 글래스모피즘 */
+    /* 카드 - 마케팅 스타일 */
     .metric-card {
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(20px);
-        border-radius: 16px;
+        background: #ffffff;
+        border: 1px solid #e5e5e5;
+        border-radius: 8px;
         padding: 2rem;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         text-align: center;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
     
     .metric-card:hover {
         transform: translateY(-4px);
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
-        background: rgba(255, 255, 255, 0.9);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        border-color: #d0d0d0;
     }
     
-    /* 버튼 스타일 - 네오모피즘 */
+    /* 버튼 - CTA 스타일 */
     .stButton > button {
-        background: linear-gradient(145deg, #ffffff, #e6e6e6);
+        background: #0066cc;
         border: none;
-        border-radius: 12px;
-        padding: 1rem 2rem;
+        border-radius: 6px;
+        padding: 0.875rem 2rem;
         font-weight: 600;
-        color: #1a202c;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        box-shadow: 8px 8px 16px rgba(0, 0, 0, 0.1), -8px -8px 16px rgba(255, 255, 255, 0.8);
+        color: #ffffff;
+        transition: all 0.2s ease;
         width: 100%;
         font-size: 1rem;
         letter-spacing: 0.01em;
+        box-shadow: 0 2px 4px rgba(0, 102, 204, 0.2);
     }
     
     .stButton > button:hover {
-        transform: translateY(-2px);
-        box-shadow: 12px 12px 24px rgba(0, 0, 0, 0.15), -12px -12px 24px rgba(255, 255, 255, 0.9);
-        background: linear-gradient(145deg, #f8f9fa, #e9ecef);
+        background: #0052a3;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0, 102, 204, 0.3);
     }
     
     .stButton > button:active {
+        background: #004080;
         transform: translateY(0);
-        box-shadow: inset 4px 4px 8px rgba(0, 0, 0, 0.1), inset -4px -4px 8px rgba(255, 255, 255, 0.8);
     }
     
-    /* 사이드바 스타일 - 글래스모피즘 */
-    .css-1d391kg {
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(20px);
-        border-right: 1px solid rgba(255, 255, 255, 0.2);
-        text-align: center;
-    }
-    
-    /* 입력 필드 스타일 - 2025년 트렌드 */
-    .stTextInput > div > div > input {
-        border-radius: 12px;
-        border: 2px solid rgba(0, 0, 0, 0.1);
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(10px);
-        padding: 1rem 1.25rem;
+    /* 입력 필드 - 마케팅 스타일 */
+    .stTextInput > div > div > input,
+    .stNumberInput > div > div > input,
+    .stDateInput > div > div > input,
+    .stTextArea > div > div > textarea {
+        border-radius: 6px;
+        border: 1px solid #d0d0d0;
+        transition: all 0.2s ease;
+        background: #ffffff;
+        padding: 0.875rem 1rem;
         font-size: 1rem;
+        font-weight: 400;
+    }
+    
+    .stTextInput > div > div > input:focus,
+    .stNumberInput > div > div > input:focus,
+    .stDateInput > div > div > input:focus,
+    .stTextArea > div > div > textarea:focus {
+        border-color: #0066cc;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+    }
+    
+    /* 사이드바 - 마케팅 스타일 */
+    .css-1d391kg {
+        background: #ffffff;
+        border-right: 1px solid #e5e5e5;
+    }
+    
+    /* 진행률 바 - 마케팅 스타일 */
+    .stProgress > div > div > div > div {
+        background: linear-gradient(90deg, #0066cc 0%, #0052a3 100%);
+        border-radius: 4px;
+        height: 4px;
+    }
+    
+    .stProgress > div > div > div {
+        background: #e5e5e5;
+        border-radius: 4px;
+        height: 4px;
+    }
+    
+    /* 탭 - 마케팅 스타일 */
+    .stTabs > div > div > div > div {
+        border: none;
+        background: transparent;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        padding: 0.75rem 1.5rem;
         font-weight: 500;
+        transition: all 0.2s ease;
     }
     
-    .stTextInput > div > div > input:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
-        background: rgba(255, 255, 255, 0.95);
-        transform: translateY(-1px);
+    .stTabs > div > div > div > div[aria-selected="true"] {
+        border-bottom-color: #0066cc;
+        background: transparent;
+        color: #0066cc;
     }
     
-    /* 크롤링 진행 과정 스타일 - 인터랙티브 */
+    .stTabs > div > div > div > div:hover {
+        color: #0066cc;
+    }
+    
+    /* 데이터프레임 - 마케팅 스타일 */
+    .dataframe {
+        border: 1px solid #e5e5e5;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        background: #ffffff;
+    }
+    
+    /* 체크박스 - 마케팅 스타일 */
+    .stCheckbox > div > div > div {
+        border-radius: 4px;
+    }
+    
+    /* 메트릭 - 마케팅 스타일 */
+    [data-testid="stMetricValue"] {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #1a1a1a;
+    }
+    
+    [data-testid="stMetricLabel"] {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: #666666;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    
+    /* 구분선 - 마케팅 스타일 */
+    hr {
+        border: none;
+        border-top: 1px solid #e5e5e5;
+        margin: 3rem 0;
+    }
+    
+    /* 섹션 헤더 - 마케팅 스타일 */
+    h2, h3 {
+        color: #1a1a1a;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+    }
+    
+    h2 {
+        font-size: 2rem;
+        margin: 2.5rem 0 1.5rem 0;
+    }
+    
+    h3 {
+        font-size: 1.5rem;
+        margin: 2rem 0 1rem 0;
+    }
+    
+    /* 크롤링 진행 과정 - 마케팅 스타일 */
     .crawling-progress {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        border-radius: 12px;
+        background: linear-gradient(135deg, #0066cc 0%, #0052a3 100%);
+        border-radius: 8px;
         padding: 2rem;
-        margin: 1rem 0;
-        box-shadow: 0 8px 32px rgba(102, 126, 234, 0.2);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        backdrop-filter: blur(10px);
+        margin: 1.5rem 0;
+        box-shadow: 0 4px 12px rgba(0, 102, 204, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    /* 선택 박스 - 마케팅 스타일 */
+    .stSelectbox > div > div > select {
+        border-radius: 6px;
+        border: 1px solid #d0d0d0;
+        background: #ffffff;
+        padding: 0.875rem 1rem;
+        font-size: 1rem;
+        transition: all 0.2s ease;
+    }
+    
+    .stSelectbox > div > div > select:focus {
+        border-color: #0066cc;
+        box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+    }
+    
+    /* Expander - 마케팅 스타일 */
+    .streamlit-expanderHeader {
+        background: #f5f5f5;
+        border-radius: 6px;
+        padding: 1rem;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+    
+    .streamlit-expanderHeader:hover {
+        background: #e5e5e5;
+    }
+    
+    /* Info/Warning/Success 메시지 - 마케팅 스타일 */
+    .stAlert {
+        border-radius: 8px;
+        border-left: 4px solid;
+        padding: 1rem 1.5rem;
+    }
+    
+    /* 반응형 - 태블릿 */
+    @media (max-width: 768px) {
+        .main-header {
+            font-size: 2.5rem;
+            margin: 3rem 0 1rem 0;
+        }
+        
+        h2 {
+            font-size: 1.75rem;
+        }
+        
+        h3 {
+            font-size: 1.25rem;
+        }
+        
+        .stButton > button {
+            padding: 0.875rem 1.5rem;
+            min-height: 44px;
+        }
+        
+        .metric-card {
+            padding: 1.5rem;
+        }
+        
+        [data-testid="column"] {
+            width: 100% !important;
+            margin-bottom: 1rem;
+        }
+    }
+    
+    /* 반응형 - 모바일 */
+    @media (max-width: 480px) {
+        .main-header {
+            font-size: 2rem;
+            margin: 2rem 0 1rem 0;
+        }
+        
+        h2 {
+            font-size: 1.5rem;
+        }
+        
+        h3 {
+            font-size: 1.125rem;
+        }
+        
+        .stButton > button {
+            padding: 0.75rem 1.25rem;
+            min-height: 48px;
+            font-size: 0.95rem;
+        }
+        
+        .metric-card {
+            padding: 1.25rem;
+        }
+        
+        .main .block-container {
+            padding: 1rem;
+        }
+        
+        [data-testid="stMetricValue"] {
+            font-size: 1.75rem;
+        }
+    }
+    
+    /* 접근성 */
+    @media (prefers-reduced-motion: reduce) {
+        * {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+    
+    /* 다크 모드 - 마케팅 스타일 */
+    @media (prefers-color-scheme: dark) {
+        .main {
+            background: #1a1a1a;
+            color: #e5e5e5;
+        }
+        
+        .main-header {
+            color: #ffffff;
+        }
+        
+        .metric-card {
+            background: #2a2a2a;
+            border-color: #404040;
+        }
+        
+        .stButton > button {
+            background: #0066cc;
+            color: #ffffff;
+        }
+        
+        .stButton > button:hover {
+            background: #0052a3;
+        }
+        
+        .stTextInput > div > div > input,
+        .stNumberInput > div > div > input,
+        .stDateInput > div > div > input,
+        .stTextArea > div > div > textarea {
+            background: #2a2a2a;
+            border-color: #404040;
+            color: #e5e5e5;
+        }
+        
+        .stTextInput > div > div > input:focus,
+        .stNumberInput > div > div > input:focus,
+        .stDateInput > div > div > input:focus,
+        .stTextArea > div > div > textarea:focus {
+            border-color: #0066cc;
+        }
+        
+        [data-testid="stMetricValue"] {
+            color: #ffffff;
+        }
+        
+        [data-testid="stMetricLabel"] {
+            color: #b0b0b0;
+        }
+        
+        hr {
+            border-top-color: #404040;
+        }
+        
+        .css-1d391kg {
+            background: #2a2a2a;
+            border-color: #404040;
+        }
+        
+        .dataframe {
+            background: #2a2a2a;
+            border-color: #404040;
+        }
     }
     
     .progress-step {
@@ -903,45 +1169,317 @@ st.markdown("""
     
 
     
-    /* 반응형 디자인 - 2025년 트렌드 */
+    /* 반응형 디자인 - UI/UX Role 가이드라인 적용 */
+    /* 모바일 퍼스트 접근: 기본 스타일이 모바일에 최적화 */
+    
+    /* 태블릿 (768px 이하) */
     @media (max-width: 768px) {
         .main-header {
             font-size: 2.5rem;
             margin: 2rem 0 1.5rem 0;
+            line-height: 1.1;
         }
         
         .metric-card {
             padding: 1.5rem;
             border-radius: 12px;
+            margin-bottom: 1rem;
         }
         
+        /* 터치 친화적인 버튼 (최소 44x44px) */
         .stButton > button {
             padding: 0.875rem 1.5rem;
             font-size: 0.95rem;
+            min-height: 44px;
+            min-width: 120px;
         }
         
         .stTextInput > div > div > input,
         .stNumberInput > div > div > input,
-        .stDateInput > div > div > input {
+        .stDateInput > div > div > input,
+        .stTextArea > div > div > textarea {
             padding: 0.875rem 1rem;
             font-size: 0.95rem;
+            min-height: 44px;
+        }
+        
+        /* 컬럼 레이아웃 모바일 최적화 */
+        .element-container {
+            margin-bottom: 1rem;
+        }
+        
+        /* 탭 모바일 최적화 */
+        .stTabs > div > div > div {
+            flex-wrap: wrap;
+        }
+        
+        .stTabs > div > div > div > div {
+            padding: 0.75rem 1rem;
+            font-size: 0.9rem;
+            min-height: 44px;
+        }
+        
+        /* 사이드바 모바일 최적화 */
+        .css-1d391kg {
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+        
+        /* 데이터프레임 모바일 스크롤 */
+        .dataframe {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        /* 진행률 바 모바일 최적화 */
+        .stProgress > div {
+            margin: 0.5rem 0;
         }
     }
     
+    /* 모바일 (480px 이하) */
     @media (max-width: 480px) {
         .main-header {
-            font-size: 2rem;
+            font-size: 1.75rem;
             margin: 1.5rem 0 1rem 0;
+            line-height: 1.1;
+            padding: 0 1rem;
         }
         
         .metric-card {
             padding: 1rem;
             border-radius: 10px;
+            margin-bottom: 0.75rem;
         }
         
+        .metric-card h3 {
+            font-size: 1.5rem !important;
+        }
+        
+        /* 터치 친화적인 버튼 (모바일) */
         .stButton > button {
             padding: 0.75rem 1.25rem;
             font-size: 0.9rem;
+            min-height: 48px;
+            min-width: 100%;
+            margin-bottom: 0.5rem;
+        }
+        
+        .stTextInput > div > div > input,
+        .stNumberInput > div > div > input,
+        .stDateInput > div > div > input,
+        .stTextArea > div > div > textarea {
+            padding: 0.75rem 1rem;
+            font-size: 0.9rem;
+            min-height: 48px;
+        }
+        
+        /* 컬럼을 세로로 스택 */
+        [data-testid="column"] {
+            width: 100% !important;
+            margin-bottom: 1rem;
+        }
+        
+        /* 메트릭 카드 그리드 레이아웃 - 모바일에서 2x2 */
+        .metric-card {
+            margin-bottom: 1rem;
+        }
+        
+        /* 메트릭 카드 컨테이너 그리드 */
+        @media (max-width: 768px) {
+            [data-testid="column"]:has(.metric-card) {
+                width: calc(50% - 0.5rem) !important;
+                display: inline-block;
+                vertical-align: top;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            [data-testid="column"]:has(.metric-card) {
+                width: 100% !important;
+                display: block;
+            }
+        }
+        
+        /* 탭 모바일 최적화 */
+        .stTabs > div > div > div > div {
+            padding: 0.625rem 0.75rem;
+            font-size: 0.85rem;
+            min-height: 44px;
+            flex: 1;
+            text-align: center;
+        }
+        
+        /* 메트릭 카드 모바일 레이아웃 */
+        [data-testid="stMetricValue"] {
+            font-size: 1.5rem !important;
+        }
+        
+        [data-testid="stMetricLabel"] {
+            font-size: 0.85rem !important;
+        }
+        
+        /* 입력 필드 간격 조정 */
+        .stTextInput,
+        .stNumberInput,
+        .stDateInput,
+        .stTextArea,
+        .stSelectbox {
+            margin-bottom: 1rem;
+        }
+        
+        /* 체크박스 터치 영역 확대 */
+        .stCheckbox > label {
+            padding: 0.5rem 0;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+        }
+        
+        /* 다운로드 버튼 모바일 최적화 */
+        .stDownloadButton > button {
+            width: 100%;
+            min-height: 48px;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        /* 데이터프레임 모바일 최적화 */
+        .dataframe {
+            font-size: 0.85rem;
+        }
+        
+        .dataframe th,
+        .dataframe td {
+            padding: 0.5rem 0.25rem;
+        }
+        
+        /* 사이드바 모바일에서 숨김 또는 최소화 */
+        .css-1d391kg {
+            display: none;
+        }
+        
+        /* 메인 컨텐츠 영역 확장 */
+        .main .block-container {
+            padding: 1rem;
+            max-width: 100%;
+        }
+        
+        /* 진행 상황 표시 모바일 최적화 */
+        .crawling-progress {
+            padding: 1rem;
+            margin: 0.5rem 0;
+        }
+        
+        .progress-step {
+            padding: 0.75rem;
+            margin: 0.5rem 0;
+        }
+        
+        .step-icon {
+            width: 32px;
+            height: 32px;
+            font-size: 1rem;
+        }
+        
+        /* 스크롤 최적화 */
+        .main {
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        /* 터치 제스처 최적화 */
+        * {
+            -webkit-tap-highlight-color: rgba(102, 126, 234, 0.2);
+        }
+    }
+    
+    /* 작은 모바일 (360px 이하) */
+    @media (max-width: 360px) {
+        .main-header {
+            font-size: 1.5rem;
+            margin: 1rem 0 0.75rem 0;
+        }
+        
+        .metric-card {
+            padding: 0.75rem;
+        }
+        
+        .stButton > button {
+            padding: 0.625rem 1rem;
+            font-size: 0.85rem;
+        }
+        
+        .stTextInput > div > div > input,
+        .stNumberInput > div > div > input,
+        .stDateInput > div > div > input {
+            padding: 0.625rem 0.875rem;
+            font-size: 0.85rem;
+        }
+    }
+    
+    /* 큰 화면 최적화 (1920px 이상) */
+    @media (min-width: 1920px) {
+        .main .block-container {
+            max-width: 1400px;
+        }
+        
+        .metric-card {
+            padding: 2.5rem;
+        }
+    }
+    
+    /* 접근성 개선 */
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+    
+    /* 다크 모드 지원 (시스템 설정 기반) */
+    @media (prefers-color-scheme: dark) {
+        .main {
+            background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+            color: #e2e8f0;
+        }
+        
+        .metric-card {
+            background: rgba(45, 55, 72, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .stTextInput > div > div > input,
+        .stNumberInput > div > div > input,
+        .stDateInput > div > div > input,
+        .stTextArea > div > div > textarea {
+            background: rgba(45, 55, 72, 0.8);
+            color: #e2e8f0;
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        .stButton > button {
+            background: linear-gradient(145deg, #2d3748, #1a202c);
+            color: #e2e8f0;
+        }
+    }
+    
+    /* 랜드스케이프 모드 최적화 */
+    @media (max-width: 768px) and (orientation: landscape) {
+        .main-header {
+            font-size: 2rem;
+            margin: 1rem 0 0.75rem 0;
+        }
+        
+        .metric-card {
+            padding: 1rem;
+        }
+        
+        .stButton > button {
+            padding: 0.625rem 1rem;
+            min-height: 40px;
         }
     }
 </style>
@@ -956,11 +1494,11 @@ def main():
     # 성능 모니터링 시작
     performance_monitor.start_monitoring()
     
-    # 2025년 트렌드 헤더
-    st.markdown('<h1 class="main-header fade-in">유튜브 크롤러</h1>', unsafe_allow_html=True)
+    # 마케팅 스타일 헤더
+    st.markdown('<h1 class="main-header">유튜브 크롤러</h1>', unsafe_allow_html=True)
     
     # 서브타이틀
-    st.markdown('<p style="text-align: center; color: #4a5568; font-size: 1.1rem; margin-bottom: 2rem; font-weight: 400;">유튜브 데이터 수집 및 분석 서비스(since 2025)</p>', unsafe_allow_html=True)
+    st.markdown('<p style="text-align: center; color: #666666; font-size: 1.125rem; margin-bottom: 4rem; font-weight: 400; max-width: 600px; margin-left: auto; margin-right: auto;">유튜브 데이터 수집 및 분석 서비스</p>', unsafe_allow_html=True)
     
     # 서비스 탭 선택
     tab1, tab2 = st.tabs(["🎯 키워드 기반 크롤링", "💬 영상 ID 댓글 추출"])
@@ -1028,7 +1566,7 @@ def main():
             # 상단 설정 영역
             st.markdown('<h2 style="color: #1a202c; font-size: 1.5rem; font-weight: 600; margin-bottom: 1rem;">키워드 기반 크롤링 설정</h2>', unsafe_allow_html=True)
         
-        # 설정을 3개 컬럼으로 배치
+        # 설정을 3개 컬럼으로 배치 - 반응형 (모바일에서 세로 스택)
         col1, col2, col3 = st.columns([1, 1, 1])
         
         with col1:
@@ -1185,10 +1723,10 @@ def main():
     if 'crawling_in_progress' not in st.session_state:
         st.session_state.crawling_in_progress = False
     
-    # 크롤링 실행 버튼 (중앙 배치)
+    # 크롤링 실행 버튼 (중앙 배치) - 반응형
     st.markdown('<div style="text-align: center; margin: 2rem 0;">', unsafe_allow_html=True)
     
-    # 크롤링 상태에 따른 버튼 표시
+    # 크롤링 상태에 따른 버튼 표시 - 모바일에서 세로 스택
     col_start, col_stop = st.columns(2)
     
     with col_start:
@@ -1649,7 +2187,8 @@ def main():
             if crawler:
                 try:
                     crawler.close()
-                except:
+                except Exception as e:
+                    logger.warning(f"크롤러 종료 중 오류: {e}")
                     pass
     
     st.markdown('</div>', unsafe_allow_html=True)
@@ -1664,9 +2203,10 @@ def main():
             videos = st.session_state.get('videos', [])
             comments = st.session_state.get('comments', [])
             
-            # 상단 메트릭 카드들
-            col1, col2, col3, col4 = st.columns(4)
-            with col1:
+            # 상단 메트릭 카드들 - 반응형 레이아웃
+            # 모바일: 2x2 그리드, 태블릿: 2x2, 데스크톱: 4x1
+            metric_cols = st.columns(4)
+            with metric_cols[0]:
                 st.markdown(f"""
                 <div class="metric-card">
                     <div style="text-align: center;">
@@ -1676,7 +2216,7 @@ def main():
                 </div>
                 """, unsafe_allow_html=True)
             
-            with col2:
+            with metric_cols[1]:
                 st.markdown(f"""
                 <div class="metric-card">
                     <div style="text-align: center;">
@@ -1686,7 +2226,7 @@ def main():
                 </div>
                 """, unsafe_allow_html=True)
             
-            with col3:
+            with metric_cols[2]:
                 unique_channels = len(set([video.get('channel_name', 'Unknown') for video in videos]))
                 st.markdown(f"""
                 <div class="metric-card">
@@ -1697,7 +2237,7 @@ def main():
                 </div>
                 """, unsafe_allow_html=True)
             
-            with col4:
+            with metric_cols[3]:
                 st.markdown(f"""
                 <div class="metric-card">
                     <div style="text-align: center;">
@@ -1707,7 +2247,8 @@ def main():
                 </div>
                 """, unsafe_allow_html=True)
             
-            # 데이터 미리보기와 파일 다운로드를 나란히 배치
+            # 데이터 미리보기와 파일 다운로드를 나란히 배치 - 반응형
+            # 모바일: 세로 스택, 태블릿/데스크톱: 나란히
             col_preview, col_download = st.columns([2, 1])
             
             with col_preview:
