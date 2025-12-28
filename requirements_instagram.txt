@@ -1,0 +1,17 @@
+# Instagram 크롤러 추가 의존성
+playwright>=1.40.0
+beautifulsoup4>=4.12.0
+requests>=2.31.0
+
+# 기존 YouTube 크롤러 의존성 (requirements.txt에 이미 포함됨)
+# streamlit
+# selenium
+# pandas
+# openpyxl
+# webdriver-manager
+# python-dotenv
+# numpy
+# textblob
+# konlpy
+# psutil
+

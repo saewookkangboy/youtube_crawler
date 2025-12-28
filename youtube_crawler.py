@@ -53,28 +53,105 @@ try:
 except ImportError:
     pass
 
-# 로깅 설정 강화
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler('youtube_crawler.log', encoding='utf-8'),
-        logging.StreamHandler()
-    ]
-)
+# 로깅 설정 강화 (구조화된 로깅 및 로그 회전)
+def setup_logging(log_level: str = None):
+    """구조화된 로깅 설정"""
+    from logging.handlers import RotatingFileHandler
+    
+    # 로그 레벨 설정
+    if log_level is None:
+        log_level = os.getenv('LOG_LEVEL', 'INFO').upper()
+    
+    # 로그 포맷터
+    formatter = logging.Formatter(
+        '%(asctime)s - %(name)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+    
+    # 루트 로거 설정
+    root_logger = logging.getLogger()
+    root_logger.setLevel(getattr(logging, log_level, logging.INFO))
+    
+    # 기존 핸들러 제거 (중복 방지)
+    root_logger.handlers.clear()
+    
+    # 파일 핸들러 (회전 로그)
+    log_file = os.getenv('LOG_FILE', 'youtube_crawler.log')
+    file_handler = RotatingFileHandler(
+        log_file,
+        maxBytes=10 * 1024 * 1024,  # 10MB
+        backupCount=5,  # 최대 5개 백업 파일
+        encoding='utf-8'
+    )
+    file_handler.setLevel(logging.DEBUG)  # 파일에는 모든 로그 저장
+    file_handler.setFormatter(formatter)
+    root_logger.addHandler(file_handler)
+    
+    # 콘솔 핸들러
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(getattr(logging, log_level, logging.INFO))
+    console_handler.setFormatter(formatter)
+    root_logger.addHandler(console_handler)
+    
+    return root_logger
+
+# 로깅 초기화
+setup_logging()
 logger = logging.getLogger(__name__)
 
 load_dotenv()
 
 class RetryManager:
-    """재시도 관리 클래스"""
+    """
+    재시도 관리 클래스
+    
+    네트워크 오류나 일시적인 실패에 대해 자동으로 재시도하는 기능을 제공합니다.
+    지수 백오프(exponential backoff) 전략을 사용하여 재시도 간격을 점진적으로 증가시킵니다.
+    
+    Attributes:
+        max_retries (int): 최대 재시도 횟수 (기본값: 3)
+        base_delay (float): 기본 대기 시간(초) (기본값: 1.0)
+    
+    Example:
+        >>> retry_manager = RetryManager(max_retries=3, base_delay=1.0)
+        >>> result = retry_manager.execute_with_retry(some_function, arg1, arg2)
+    """
     
     def __init__(self, max_retries: int = 3, base_delay: float = 1.0):
+        """
+        RetryManager 초기화
+        
+        Args:
+            max_retries: 최대 재시도 횟수
+            base_delay: 기본 대기 시간(초)
+        """
         self.max_retries = max_retries
         self.base_delay = base_delay
         
     def execute_with_retry(self, func, *args, **kwargs):
-        """함수를 재시도 로직과 함께 실행"""
+        """
+        함수를 재시도 로직과 함께 실행
+        
+        함수 실행 중 예외가 발생하면 지수 백오프 전략으로 재시도합니다.
+        최대 재시도 횟수를 초과하면 마지막 예외를 다시 발생시킵니다.
+        
+        Args:
+            func: 실행할 함수
+            *args: 함수에 전달할 위치 인수
+            **kwargs: 함수에 전달할 키워드 인수
+        
+        Returns:
+            함수의 반환값
+        
+        Raises:
+            Exception: 최대 재시도 횟수 초과 시 마지막 예외를 발생시킵니다.
+        
+        Example:
+            >>> def fetch_data(url):
+            ...     return requests.get(url)
+            >>> retry_manager = RetryManager()
+            >>> data = retry_manager.execute_with_retry(fetch_data, "https://example.com")
+        """
         last_exception = None
         
         for attempt in range(self.max_retries + 1):
@@ -94,7 +171,14 @@ class RetryManager:
 class CacheManager:
     """캐시 관리 클래스 - 성능 개선"""
     
-    def __init__(self, cache_dir="cache"):
+    def __init__(self, cache_dir: Optional[str] = None):
+        # 경로 설정 모듈 사용 (하드코딩 제거)
+        from utils.path_config import PathConfig
+        PathConfig.ensure_dirs()
+        
+        if cache_dir is None:
+            cache_dir = str(PathConfig.CACHE_DIR)
+        
         self.cache_dir = cache_dir
         os.makedirs(cache_dir, exist_ok=True)
         self._memory_cache = {}
@@ -166,7 +250,26 @@ class CacheManager:
         }
 
 class ConfigManager:
-    """설정 관리 클래스 - 성능 최적화"""
+    """설정 관리 클래스 - 성능 최적화 및 검증"""
+    
+    # 설정 검증 규칙
+    VALIDATION_RULES = {
+        'max_workers': {'min': 1, 'max': 8, 'type': int},
+        'timeout': {'min': 5, 'max': 300, 'type': int},
+        'retry_count': {'min': 0, 'max': 10, 'type': int},
+        'scroll_count': {'min': 1, 'max': 10, 'type': int},
+        'wait_time': {'min': 0.1, 'max': 10.0, 'type': float},
+        'max_memory_mb': {'min': 256, 'max': 16384, 'type': int},
+        'comment_batch_size': {'min': 1, 'max': 100, 'type': int},
+        'max_comments_per_video': {'min': 1, 'max': 500, 'type': int},
+        'page_load_timeout': {'min': 5, 'max': 120, 'type': int},
+        'implicit_wait': {'min': 1, 'max': 30, 'type': int},
+        'network_idle_timeout': {'min': 1, 'max': 30, 'type': int},
+        'connection_timeout': {'min': 5, 'max': 60, 'type': int},
+        'request_timeout': {'min': 5, 'max': 120, 'type': int},
+    }
+    
+    VALID_ENCODINGS = ['utf-8-sig', 'utf-8', 'cp949', 'euc-kr']
     
     def __init__(self):
         self.config = {
@@ -189,18 +292,60 @@ class ConfigManager:
             'connection_timeout': int(os.getenv('CONNECTION_TIMEOUT', '10')),
             'request_timeout': int(os.getenv('REQUEST_TIMEOUT', '15'))
         }
+        # 초기 설정 검증
+        self._validate_config(self.config)
+    
+    def _validate_config(self, config: Dict):
+        """설정값 검증"""
+        for key, value in config.items():
+            if key in self.VALIDATION_RULES:
+                rule = self.VALIDATION_RULES[key]
+                # 타입 검증
+                if not isinstance(value, rule['type']):
+                    try:
+                        value = rule['type'](value)
+                        config[key] = value
+                    except (ValueError, TypeError) as e:
+                        raise ValueError(f"설정 '{key}'의 타입이 올바르지 않습니다: {type(value).__name__}, 예상: {rule['type'].__name__}") from e
+                
+                # 범위 검증
+                if 'min' in rule and value < rule['min']:
+                    raise ValueError(f"설정 '{key}'는 최소 {rule['min']}이어야 합니다. 현재 값: {value}")
+                if 'max' in rule and value > rule['max']:
+                    raise ValueError(f"설정 '{key}'는 최대 {rule['max']}이어야 합니다. 현재 값: {value}")
+            
+            # 인코딩 검증
+            if key == 'excel_encoding' and value not in self.VALID_ENCODINGS:
+                raise ValueError(f"설정 'excel_encoding'는 다음 중 하나여야 합니다: {', '.join(self.VALID_ENCODINGS)}. 현재 값: {value}")
     
     def get(self, key: str, default=None):
         """설정값 가져오기"""
         return self.config.get(key, default)
     
     def set(self, key: str, value):
-        """설정값 설정"""
+        """설정값 설정 (검증 포함)"""
+        old_value = self.config.get(key)
         self.config[key] = value
+        try:
+            self._validate_config({key: value})
+        except ValueError as e:
+            # 검증 실패 시 원래 값으로 복원
+            self.config[key] = old_value
+            raise e
     
     def update(self, new_config: Dict):
-        """설정 업데이트"""
+        """설정 업데이트 (검증 포함)"""
+        # 임시로 설정 업데이트
+        old_config = self.config.copy()
         self.config.update(new_config)
+        
+        try:
+            # 업데이트된 설정 검증
+            self._validate_config(self.config)
+        except ValueError as e:
+            # 검증 실패 시 원래 설정으로 복원
+            self.config = old_config
+            raise e
 
 class PerformanceMonitor:
     """성능 모니터링 클래스 - 강화된 버전"""
@@ -315,7 +460,8 @@ class KeywordAnalyzer:
                 try:
                     blob = TextBlob(text)
                     sentiment_scores.append(blob.sentiment.polarity)
-                except:
+                except Exception as e:
+                    logger.debug(f"감정 분석 실패 (TextBlob 오류): {e}")
                     sentiment_scores.append(0)
             
             avg_sentiment = np.mean(sentiment_scores) if sentiment_scores else 0
@@ -381,62 +527,49 @@ class YouTubeCrawler:
         except Exception as e:
             logger.error(f"웹 알림 전송 실패: {e}")
         
-    def setup_driver(self):
-        """Chrome 드라이버 설정 - 최적화됨"""
+    def _get_chrome_options(self) -> Options:
+        """Chrome 옵션 생성 (중복 제거)"""
         chrome_options = Options()
         
-        # 성능 최적화 옵션들
-        chrome_options.add_argument("--no-sandbox")
-        chrome_options.add_argument("--disable-dev-shm-usage")
-        chrome_options.add_argument("--disable-blink-features=AutomationControlled")
-        chrome_options.add_argument("--disable-gpu")
-        chrome_options.add_argument("--disable-web-security")
-        chrome_options.add_argument("--disable-features=VizDisplayCompositor")
-        chrome_options.add_argument("--disable-extensions")
-        chrome_options.add_argument("--disable-plugins")
-        chrome_options.add_argument("--disable-images")
-        chrome_options.add_argument("--disable-default-apps")
-        chrome_options.add_argument("--disable-popup-blocking")
-        chrome_options.add_argument("--disable-background-timer-throttling")
-        chrome_options.add_argument("--disable-backgrounding-occluded-windows")
-        chrome_options.add_argument("--disable-renderer-backgrounding")
-        chrome_options.add_argument("--disable-features=TranslateUI")
-        chrome_options.add_argument("--disable-ipc-flooding-protection")
-        chrome_options.add_argument("--disable-background-networking")
-        chrome_options.add_argument("--disable-sync")
-        chrome_options.add_argument("--disable-translate")
-        chrome_options.add_argument("--disable-logging")
-        chrome_options.add_argument("--disable-component-extensions-with-background-pages")
-        chrome_options.add_argument("--disable-background-mode")
-        chrome_options.add_argument("--disable-client-side-phishing-detection")
-        chrome_options.add_argument("--disable-hang-monitor")
-        chrome_options.add_argument("--disable-prompt-on-repost")
-        chrome_options.add_argument("--disable-domain-reliability")
-        chrome_options.add_argument("--disable-component-update")
-        chrome_options.add_argument("--disable-features=TranslateUI,BlinkGenPropertyTrees")
-        chrome_options.add_argument("--memory-pressure-off")
-        chrome_options.add_argument("--max_old_space_size=2048")  # 메모리 사용량 감소
-        chrome_options.add_argument("--disable-software-rasterizer")
+        # 기본 성능 최적화 옵션들
+        performance_args = [
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-blink-features=AutomationControlled",
+            "--disable-gpu",
+            "--disable-web-security",
+            "--disable-features=VizDisplayCompositor",
+            "--disable-extensions",
+            "--disable-plugins",
+            "--disable-images",
+            "--disable-default-apps",
+            "--disable-popup-blocking",
+            "--disable-background-timer-throttling",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-features=TranslateUI",
+            "--disable-ipc-flooding-protection",
+            "--disable-background-networking",
+            "--disable-sync",
+            "--disable-translate",
+            "--disable-logging",
+            "--disable-component-extensions-with-background-pages",
+            "--disable-background-mode",
+            "--disable-client-side-phishing-detection",
+            "--disable-hang-monitor",
+            "--disable-prompt-on-repost",
+            "--disable-domain-reliability",
+            "--disable-component-update",
+            "--disable-features=TranslateUI,BlinkGenPropertyTrees",
+            "--memory-pressure-off",
+            "--max_old_space_size=2048",  # 메모리 사용량 감소
+            "--disable-software-rasterizer",
+            "--disable-http2",  # HTTP/2 비활성화로 연결 안정성 향상
+            "--disable-quic",  # QUIC 비활성화
+        ]
         
-        # 연결 및 성능 최적화
-        chrome_options.add_argument("--disable-http2")  # HTTP/2 비활성화로 연결 안정성 향상
-        chrome_options.add_argument("--disable-quic")   # QUIC 비활성화
-        chrome_options.add_argument("--disable-background-networking")
-        chrome_options.add_argument("--disable-default-apps")
-        chrome_options.add_argument("--disable-sync")
-        chrome_options.add_argument("--disable-translate")
-        chrome_options.add_argument("--disable-logging")
-        chrome_options.add_argument("--disable-component-extensions-with-background-pages")
-        chrome_options.add_argument("--disable-background-mode")
-        chrome_options.add_argument("--disable-client-side-phishing-detection")
-        chrome_options.add_argument("--disable-hang-monitor")
-        chrome_options.add_argument("--disable-prompt-on-repost")
-        chrome_options.add_argument("--disable-domain-reliability")
-        chrome_options.add_argument("--disable-component-update")
-        chrome_options.add_argument("--disable-features=TranslateUI,BlinkGenPropertyTrees")
-        chrome_options.add_argument("--memory-pressure-off")
-        chrome_options.add_argument("--max_old_space_size=2048")
-        chrome_options.add_argument("--disable-software-rasterizer")
+        for arg in performance_args:
+            chrome_options.add_argument(arg)
         
         # 헤드리스 모드 설정
         if self.config.get('headless'):
@@ -444,35 +577,26 @@ class YouTubeCrawler:
         
         chrome_options.add_argument("--window-size=1920,1080")
         
-        # 네트워크 최적화 설정
-        chrome_options.add_argument("--disable-http2")
-        chrome_options.add_argument("--disable-quic")
-        chrome_options.add_argument("--disable-background-networking")
-        chrome_options.add_argument("--disable-default-apps")
-        chrome_options.add_argument("--disable-sync")
-        chrome_options.add_argument("--disable-translate")
-        chrome_options.add_argument("--disable-logging")
-        chrome_options.add_argument("--disable-component-extensions-with-background-pages")
-        chrome_options.add_argument("--disable-background-mode")
-        chrome_options.add_argument("--disable-client-side-phishing-detection")
-        chrome_options.add_argument("--disable-hang-monitor")
-        chrome_options.add_argument("--disable-prompt-on-repost")
-        chrome_options.add_argument("--disable-domain-reliability")
-        chrome_options.add_argument("--disable-component-update")
-        chrome_options.add_argument("--disable-features=TranslateUI,BlinkGenPropertyTrees")
-        chrome_options.add_argument("--memory-pressure-off")
-        chrome_options.add_argument("--max_old_space_size=2048")
-        chrome_options.add_argument("--disable-software-rasterizer")
-        
         # 네트워크 타임아웃 설정
         chrome_options.add_argument(f"--timeout={self.config.get('page_load_timeout', 20)}")
         chrome_options.add_argument(f"--implicit-wait={self.config.get('implicit_wait', 5)}")
         chrome_options.add_argument("--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36")
         
-        # 자동화 감지 방지
-        chrome_options.add_experimental_option("excludeSwitches", ["enable-automation"])
-        chrome_options.add_experimental_option('useAutomationExtension', False)
-        chrome_options.add_experimental_option("prefs", {
+        # 오디오 관련 설정
+        audio_args = [
+            "--mute-audio",
+            "--disable-audio",
+            "--disable-audio-output",
+            "--disable-speech-api",
+            "--disable-speech-synthesis-api"
+        ]
+        for arg in audio_args:
+            chrome_options.add_argument(arg)
+        
+            # 자동화 감지 방지
+            chrome_options.add_experimental_option("excludeSwitches", ["enable-automation"])
+            chrome_options.add_experimental_option('useAutomationExtension', False)
+            chrome_options.add_experimental_option("prefs", {
             "profile.default_content_setting_values.notifications": 2,
             "profile.default_content_settings.popups": 0,
             "profile.managed_default_content_settings.images": 2,
@@ -495,12 +619,11 @@ class YouTubeCrawler:
             "profile.default_content_setting_values.durable_storage": 2
         })
         
-        # 오디오 관련 설정
-        chrome_options.add_argument("--mute-audio")
-        chrome_options.add_argument("--disable-audio")
-        chrome_options.add_argument("--disable-audio-output")
-        chrome_options.add_argument("--disable-speech-api")
-        chrome_options.add_argument("--disable-speech-synthesis-api")
+        return chrome_options
+    
+    def setup_driver(self):
+        """Chrome 드라이버 설정 - 최적화됨"""
+        chrome_options = self._get_chrome_options()
         
         try:
             # Streamlit Cloud 환경 감지
@@ -733,7 +856,8 @@ class YouTubeCrawler:
             try:
                 view_element = element.find_element(By.CSS_SELECTOR, "#metadata-line span")
                 view_count = view_element.text
-            except:
+            except (NoSuchElementException, Exception) as e:
+                logger.debug(f"조회수 추출 실패: {e}")
                 pass
                 
             # 업로드 시간
@@ -741,7 +865,8 @@ class YouTubeCrawler:
             try:
                 time_element = element.find_element(By.CSS_SELECTOR, "#metadata-line span:nth-child(2)")
                 upload_time = time_element.text
-            except:
+            except (NoSuchElementException, Exception) as e:
+                logger.debug(f"업로드 시간 추출 실패: {e}")
                 pass
                 
             # 영상 ID 추출
@@ -767,8 +892,9 @@ class YouTubeCrawler:
             logger.warning(f"영상 정보 추출 오류: {e}")
             return None
     
-    def _extract_video_id(self, url):
-        """URL에서 영상 ID 추출"""
+    @lru_cache(maxsize=512)
+    def _extract_video_id(self, url: str) -> Optional[str]:
+        """URL에서 영상 ID 추출 (LRU 캐시 적용)"""
         try:
             parsed_url = urlparse(url)
             if parsed_url.hostname == 'www.youtube.com':
@@ -776,7 +902,8 @@ class YouTubeCrawler:
                 return query_params.get('v', [None])[0]
             elif parsed_url.hostname == 'youtu.be':
                 return parsed_url.path[1:]
-        except:
+        except Exception as e:
+            logger.debug(f"영상 ID 추출 실패: {e}")
             pass
         return None
     
@@ -1013,7 +1140,8 @@ class YouTubeCrawler:
                 )
                 logger.info(f"댓글 섹션 찾음: {selector}")
                 return comment_section
-            except:
+            except (TimeoutException, NoSuchElementException, Exception) as e:
+                logger.debug(f"댓글 섹션 선택자 {selector} 실패: {e}")
                 continue
         
         logger.warning("댓글 섹션을 찾을 수 없습니다.")
@@ -1131,7 +1259,8 @@ class YouTubeCrawler:
                     return int(float(like_text.replace('M', '')) * 1000000)
                 else:
                     return int(like_text.replace(',', ''))
-        except:
+        except (NoSuchElementException, ValueError, Exception) as e:
+            logger.debug(f"좋아요 수 추출 실패: {e}")
             pass
         return 0
     
@@ -1144,7 +1273,8 @@ class YouTubeCrawler:
                 numbers = re.findall(r'\d+', reply_text)
                 if numbers:
                     return int(numbers[0])
-        except:
+        except (NoSuchElementException, ValueError, Exception) as e:
+            logger.debug(f"답글 수 추출 실패: {e}")
             pass
         return 0
     
@@ -1153,7 +1283,8 @@ class YouTubeCrawler:
         try:
             time_element = element.find_element(By.CSS_SELECTOR, "#header-author #published-time-text")
             return time_element.text.strip()
-        except:
+        except (NoSuchElementException, Exception) as e:
+            logger.debug(f"댓글 시간 추출 실패: {e}")
             return ""
     
     def _extract_comment_keywords(self, comment_text: str, max_keywords: int = 5) -> str:
@@ -1370,7 +1501,8 @@ class YouTubeCrawler:
                     if more_button and more_button.is_displayed():
                         more_button.click()
                         time.sleep(1)
-                except:
+                except (NoSuchElementException, Exception) as e:
+                    logger.debug(f"더 보기 버튼 클릭 실패: {e}")
                     pass
                     
             return False
@@ -1401,7 +1533,8 @@ class YouTubeCrawler:
                         if button.is_displayed():
                             button.click()
                             time.sleep(0.5)
-                except:
+                except (NoSuchElementException, Exception) as e:
+                    logger.debug(f"더 보기 버튼 클릭 실패: {e}")
                     pass
                     
             return False
@@ -1646,7 +1779,8 @@ class YouTubeCrawler:
             # 오류가 발생해도 기본적인 가비지 컬렉션은 실행
             try:
                 gc.collect()
-            except:
+            except Exception as e:
+                logger.warning(f"가비지 컬렉션 실행 중 오류: {e}")
                 pass
     
     def close(self):
@@ -1667,11 +1801,19 @@ class YouTubeCrawler:
                     self.driver.close()
                     self.driver.quit()
                     logger.info("ChromeDriver 안전하게 종료됨")
+                except WebDriverException as e:
+                    logger.warning(f"WebDriver 종료 중 경고: {e}")
+                    try:
+                        self.driver.quit()
+                    except Exception as e2:
+                        logger.debug(f"드라이버 강제 종료 시도 실패: {e2}")
+                        pass
                 except Exception as e:
                     logger.error(f"드라이버 종료 중 오류: {e}")
                     try:
                         self.driver.quit()
-                    except:
+                    except Exception as e2:
+                        logger.debug(f"드라이버 강제 종료 시도 실패: {e2}")
                         pass
                 finally:
                     self.driver = None
